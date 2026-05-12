@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ملاعب برو | المنصة المتكاملة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { colors: { neon: '#00FF00' } } }
+        }
+    </script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dark bg-gray-900 text-white">
+ 
+<!-- شريط الطوارئ -->
+<div id="emergencyBar" class="hidden bg-red-900 text-white text-center p-3 text-sm no-print">
+    ⚠️ فشل تحميل بعض البيانات. <button onclick="emergencyReset()" class="underline font-bold mx-2">اضغط هنا لإعادة الضبط</button>
+</div>
+ 
+<!-- شريط التنقل -->
+<nav class="bg-gray-800 p-4 shadow-lg sticky top-0 z-50 border-b border-gray-700 no-print">
+    <div class="container mx-auto flex justify-between items-center">
+        <h1 class="text-2xl font-bold neon-text cursor-pointer" onclick="showSection('home-view')">ملاعب برو</h1>
+        <div class="flex gap-2 items-center flex-wrap">
+            <div id="userProfile" class="hidden flex items-center gap-2 bg-gray-700 px-3 py-1.5 rounded-full border border-neon">
+                <span id="userNameDisplay" class="text-xs font-bold"></span>
+                <span class="text-sm">👤</span>
+            </div>
+            <div id="authButtons" class="flex gap-2">
+                <button onclick="showModal('userLoginModal')" class="text-xs border border-gray-600 px-3 py-1.5 rounded-lg hover:border-neon transition">دخول</button>
+                <button onclick="showModal('signupModal')" class="text-xs bg-neon text-black px-3 py-1.5 rounded-lg font-bold">إنشاء حساب</button>
+                <button onclick="showModal('ownerLoginModal')" class="text-xs border border-neon text-neon px-3 py-1.5 rounded-lg hover:bg-neon hover:text-black transition">لوحة الملاك</button>
+            </div>
+            <button id="myBookingsBtn" class="hidden text-xs border border-gray-600 px-3 py-1.5 rounded-lg hover:border-neon transition" onclick="showSection('mybookings-view'); renderMyBookings()">حجوزاتي</button>
+            <button id="dashboardBtn" class="hidden text-xs border border-purple-600 text-purple-400 px-3 py-1.5 rounded-lg hover:border-neon transition" onclick="showSection('dashboard-view'); renderDashboard()">📊 لوحتي</button>
+            <button id="compareBtn" class="hidden text-xs border border-blue-600 text-blue-400 px-3 py-1.5 rounded-lg hover:border-neon transition" onclick="showSection('compare-view'); initCompare()">⚖️ مقارنة</button>
+            <div id="ownerNotifyBadge" class="hidden relative">
+                <span class="text-xs text-neon border border-neon px-3 py-1.5 rounded-lg">🔔 <span id="ownerNotifyCount">0</span> حجز جديد</span>
+            </div>
+            <button id="logoutBtn" class="hidden bg-red-600 px-4 py-1.5 rounded text-xs font-bold transition hover:bg-red-700" onclick="handleLogout()">خروج</button>
+        </div>
+    </div>
+</nav>
+ 
+<!-- النوافذ المنبثقة -->
+<div id="userLoginModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-8 rounded-3xl w-full max-w-md border border-gray-700 shadow-2xl">
+        <h2 class="text-2xl mb-2 neon-text font-bold text-center">تسجيل الدخول</h2>
+        <p class="text-gray-400 text-center text-xs mb-6">أهلاً بك مجدداً في منصتنا</p>
+        <form class="space-y-4" onsubmit="handleUserAuth(event, 'login')">
+            <input id="loginPhone" type="tel" placeholder="رقم الجوال (مثال: 9665... )" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-neon" required>
+            <input type="password" placeholder="كلمة المرور" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-neon" required>
+            <button type="submit" class="w-full neon-bg text-black py-3 rounded-xl font-bold">دخول</button>
+        </form>
+        <button onclick="hideModal('userLoginModal')" class="mt-4 text-gray-500 w-full text-center underline text-sm">إغلاق</button>
+    </div>
+</div>
+ 
+<div id="signupModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-8 rounded-3xl w-full max-w-md border border-gray-700 shadow-2xl">
+        <h2 class="text-2xl mb-2 neon-text font-bold text-center">إنشاء حساب</h2>
+        <form class="space-y-4" onsubmit="handleUserAuth(event, 'signup')">
+            <input id="signupName" type="text" placeholder="الاسم الكامل" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-neon" required>
+            <input id="signupPhone" type="tel" placeholder="رقم الجوال" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-neon" required>
+            <input type="password" placeholder="كلمة المرور (6 خانات فأكثر)" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-neon" required minlength="6">
+            <button type="submit" class="w-full neon-bg text-black py-3 rounded-xl font-bold">تأكيد الاشتراك</button>
+        </form>
+        <button onclick="hideModal('signupModal')" class="mt-4 text-gray-400 w-full text-center underline text-sm">إغلاق</button>
+    </div>
+</div>
+ 
+<div id="ownerLoginModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-8 rounded-3xl w-full max-w-md border border-gray-700">
+        <h2 class="text-2xl mb-2 neon-text font-bold text-center">دخول الملاك</h2>
+        <form class="space-y-4" onsubmit="handleOwnerLogin(event)">
+            <input id="ownerUser" type="text" placeholder="اسم المستخدم (A1...)" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-neon" required>
+            <input id="ownerPass" type="password" placeholder="كلمة المرور" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-neon" required>
+            <button type="submit" class="w-full neon-bg text-black py-3 rounded-xl font-bold">دخول الإدارة</button>
+        </form>
+        <button onclick="hideModal('ownerLoginModal')" class="mt-4 text-gray-500 w-full text-center underline text-sm">إغلاق</button>
+    </div>
+</div>
+ 
+<div id="adminLoginModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-8 rounded-3xl w-full max-w-md border border-purple-700">
+        <h2 class="text-2xl mb-2 font-bold text-center text-purple-400">دخول المشرف</h2>
+        <form class="space-y-4" onsubmit="handleAdminLogin(event)">
+            <input id="adminUser" type="text" placeholder="اسم المستخدم" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-purple-500" required>
+            <input id="adminPass" type="password" placeholder="كلمة المرور" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-purple-500" required>
+            <button type="submit" class="w-full bg-purple-600 text-white py-3 rounded-xl font-bold hover:bg-purple-500 transition">دخول</button>
+        </form>
+        <button onclick="hideModal('adminLoginModal')" class="mt-4 text-gray-500 w-full text-center underline text-sm">إغلاق</button>
+    </div>
+</div>
+ 
+<div id="requestFieldModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-8 rounded-3xl w-full max-w-md border border-blue-700 shadow-2xl">
+        <h2 class="text-xl font-bold text-center text-blue-400 mb-1">طلب إضافة ملعب جديد</h2>
+        <p class="text-gray-400 text-xs text-center mb-5">سيتم إرسال الطلب للمشرف للمراجعة والموافقة</p>
+        <div class="space-y-3">
+            <input id="reqFieldName" type="text" placeholder="اسم الملعب" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-blue-500 text-sm">
+            <input id="reqFieldPrice" type="number" placeholder="السعر المقترح (ريال)" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-blue-500 text-sm">
+            <input id="reqFieldPhone" type="tel" placeholder="رقم التواصل" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-blue-500 text-sm">
+            <textarea id="reqFieldNotes" rows="2" placeholder="ملاحظات إضافية (اختياري)" class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-blue-500 text-sm"></textarea>
+            <div class="bg-gray-900 rounded-xl p-3 border border-gray-700">
+                <p class="text-xs text-gray-400 mb-2">📸 أضف صور الملعب (3 صور)</p>
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="cursor-pointer"><div id="imgPreview1" class="w-full h-20 bg-gray-700 rounded-xl flex items-center justify-center text-2xl border-2 border-dashed border-gray-600 hover:border-blue-500 transition overflow-hidden">📷</div><input type="file" accept="image/*" class="hidden" onchange="previewReqImg(this,1)"></label>
+                    <label class="cursor-pointer"><div id="imgPreview2" class="w-full h-20 bg-gray-700 rounded-xl flex items-center justify-center text-2xl border-2 border-dashed border-gray-600 hover:border-blue-500 transition overflow-hidden">📷</div><input type="file" accept="image/*" class="hidden" onchange="previewReqImg(this,2)"></label>
+                    <label class="cursor-pointer"><div id="imgPreview3" class="w-full h-20 bg-gray-700 rounded-xl flex items-center justify-center text-2xl border-2 border-dashed border-gray-600 hover:border-blue-500 transition overflow-hidden">📷</div><input type="file" accept="image/*" class="hidden" onchange="previewReqImg(this,3)"></label>
+                </div>
+            </div>
+            <button onclick="submitFieldRequest()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-3 rounded-xl font-bold transition">إرسال الطلب</button>
+        </div>
+        <button onclick="hideModal('requestFieldModal')" class="mt-3 text-gray-500 w-full text-center underline text-sm">إغلاق</button>
+    </div>
+</div>
+ 
+<div id="cancelLogModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-6 rounded-3xl w-full max-w-2xl border border-red-800 shadow-2xl max-h-[80vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-bold text-red-400">🚫 سجل الإلغاءات</h2>
+            <button onclick="hideModal('cancelLogModal')" class="text-gray-400 hover:text-white text-xl">✕</button>
+        </div>
+        <div id="cancelLogList" class="space-y-3"></div>
+    </div>
+</div>
+ 
+<div id="reviewModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-8 rounded-3xl w-full max-w-md border border-gray-700 shadow-2xl">
+        <h2 class="text-xl mb-1 neon-text font-bold text-center">تقييم الملعب</h2>
+        <p id="reviewFieldName" class="text-gray-400 text-center text-sm mb-4"></p>
+        <div class="flex justify-center gap-2 mb-4" id="starContainer">
+            <span class="star-btn" data-star="5" onclick="selectStar(5)">★</span>
+            <span class="star-btn" data-star="4" onclick="selectStar(4)">★</span>
+            <span class="star-btn" data-star="3" onclick="selectStar(3)">★</span>
+            <span class="star-btn" data-star="2" onclick="selectStar(2)">★</span>
+            <span class="star-btn" data-star="1" onclick="selectStar(1)">★</span>
+        </div>
+        <textarea id="reviewText" rows="3" placeholder="اكتب تعليقك هنا..." class="w-full p-3 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-neon mb-4 text-sm"></textarea>
+        <button onclick="submitReview()" class="w-full neon-bg text-black py-3 rounded-xl font-bold">إرسال التقييم</button>
+        <button onclick="hideModal('reviewModal')" class="mt-3 text-gray-500 w-full text-center underline text-sm">إغلاق</button>
+    </div>
+</div>
+ 
+<div id="bookingQRModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-8 rounded-3xl w-full max-w-sm border border-neon shadow-2xl text-center">
+        <h2 class="text-xl font-bold neon-text mb-1">📱 رمز QR حجزك</h2>
+        <p class="text-gray-400 text-xs mb-4">أرِ هذا الرمز لصاحب الملعب عند الدخول</p>
+        <div class="bg-gray-900 rounded-2xl p-4 mb-4 border border-gray-700"><img id="bookingQRImg" src="" alt="رمز QR" class="mx-auto w-48 h-48 rounded-xl"></div>
+        <div id="bookingQRDetails" class="text-right text-xs space-y-1 bg-gray-900 rounded-xl p-3 border border-gray-700 mb-4"></div>
+        <div class="text-[10px] text-gray-500 mb-4">🔒 الرمز مشفر ويحتوي على بيانات حجزك فقط</div>
+        <button onclick="hideModal('bookingQRModal')" class="w-full border border-gray-600 py-2 rounded-xl text-sm font-bold hover:border-neon transition">إغلاق</button>
+    </div>
+</div>
+ 
+<div id="scanQRModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-8 rounded-3xl w-full max-w-md border border-purple-700 shadow-2xl">
+        <h2 class="text-xl font-bold text-purple-400 mb-4 text-center">🔍 التحقق من حجز</h2>
+        <div class="mb-4">
+            <label class="text-xs text-gray-400 block mb-2">أدخل رمز الحجز (يظهر تحت QR الزبون)</label>
+            <input id="qrScanInput" type="text" placeholder="مثال: حجز-20260417-00001-A3B4" class="w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-sm outline-none focus:border-purple-500 font-mono text-center tracking-widest">
+        </div>
+        <button onclick="verifyBookingCode()" class="w-full bg-purple-600 hover:bg-purple-500 text-white py-3 rounded-xl font-bold mb-3 transition">✅ التحقق من الحجز</button>
+        <div id="scanQRResult" class="hidden mt-4 rounded-2xl p-4 border text-sm"></div>
+        <button onclick="hideModal('scanQRModal')" class="w-full mt-3 border border-gray-600 py-2 rounded-xl text-sm hover:border-purple-500 transition">إغلاق</button>
+    </div>
+</div>
+ 
+<div id="splitPayModal" class="fixed inset-0 modal-bg hidden z-[70] flex items-center justify-center p-4">
+    <div class="bg-gray-800 p-8 rounded-3xl w-full max-w-md border border-orange-600 shadow-2xl text-center">
+        <div class="text-4xl mb-3">🤝</div>
+        <h2 class="text-xl font-bold text-orange-400 mb-1">دعوة للمشاركة في القطة</h2>
+        <p id="splitInviteDesc" class="text-gray-400 text-xs mb-5"></p>
+        <div id="splitInviteDetails" class="bg-gray-900 rounded-2xl p-4 border border-gray-700 text-right space-y-2 text-sm mb-5"></div>
+        <div class="space-y-2">
+            <button onclick="completeSplitPayment()" class="w-full bg-orange-600 hover:bg-orange-500 text-white py-3 rounded-xl font-bold transition">💳 دفع حصتي الآن</button>
+            <button onclick="hideModal('splitPayModal')" class="w-full border border-gray-600 py-2 rounded-xl text-sm hover:border-orange-500 transition">لاحقاً</button>
+        </div>
+    </div>
+</div>
+ 
+<div id="imageModal" class="img-modal-bg" onclick="closeImage()">
+    <div class="img-modal-close" onclick="closeImage(); event.stopPropagation()">✕</div>
+    <img id="imageModalImg" class="img-modal-img" src="" alt="صورة الملعب" onclick="event.stopPropagation()">
+</div>
+ 
+<main id="app" class="container mx-auto p-4 max-w-6xl">
+    <!-- الصفحة الرئيسية -->
+    <div id="home-view">
+        <div class="relative bg-cover bg-center h-48 rounded-3xl overflow-hidden flex items-center justify-center mb-8 no-print" style="background-image: url('https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=800');">
+            <div class="absolute inset-0 bg-black/60"></div>
+            <div class="relative z-10 text-center px-4">
+                <h1 class="text-3xl font-bold neon-text mb-2 animate-pulse">أهلاً بك يا بطل!</h1>
+                <p class="text-gray-200 text-sm">احجز ملعبك المفضل في أقل من دقيقة</p>
+            </div>
+        </div>
+ 
+        <div id="searchBar" class="bg-gray-800 rounded-2xl p-4 mb-6 border border-gray-700 no-print">
+            <div class="flex flex-col md:flex-row gap-4 items-center">
+                <div class="relative flex-1 w-full">
+                    <span class="absolute right-3 top-3 text-gray-400">🔍</span>
+                    <input id="searchInput" type="text" placeholder="ابحث باسم الملعب..." oninput="applySearch()" class="w-full pr-9 p-2.5 bg-gray-700 rounded-xl border border-gray-600 outline-none focus:border-neon text-sm">
+                </div>
+                <div class="flex items-center gap-3 w-full md:w-auto">
+                    <span class="text-xs text-gray-400 whitespace-nowrap">السعر: حتى <span id="priceLabel" class="neon-text font-bold">300</span> ريال</span>
+                    <input id="priceFilter" type="range" min="50" max="300" value="300" step="10" oninput="applySearch()" class="w-32">
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                    <button onclick="filterFields('الكل')" class="filter-btn bg-neon text-black px-5 py-2 rounded-full text-xs font-bold min-w-fit">الكل</button>
+                    <button onclick="filterFields('قدم')" class="filter-btn bg-gray-700 border border-gray-600 px-5 py-2 rounded-full text-xs font-bold hover:border-neon transition min-w-fit">⚽ قدم</button>
+                </div>
+            </div>
+        </div>
+ 
+        <div id="ownerHeader" class="hidden glass border-r-4 border-neon p-6 rounded-2xl mb-8 no-print">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-xl font-bold tracking-tight">إدارة: <span id="ownerFieldName" class="neon-text"></span></h2>
+                    <p class="text-gray-400 text-xs">مرحباً بك في لوحة تحكم حجوزاتك</p>
+                    <div id="ownerFieldSelector" class="hidden mt-2 flex gap-2 flex-wrap"></div>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                    <button onclick="showSection('stats-view'); renderStats()" class="bg-neon text-black px-4 py-2 rounded-lg font-bold text-xs hover:bg-white transition">📊 الإحصائيات</button>
+                    <button onclick="showModal('requestFieldModal')" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold text-xs transition">➕ طلب إضافة ملعب</button>
+                    <button onclick="window.print()" class="bg-white text-black px-4 py-2 rounded-lg font-bold text-xs hover:bg-neon transition">🖨️ طباعة</button>
+                </div>
+            </div>
+            <details class="mt-4 bg-gray-900/40 p-4 rounded-xl border border-gray-700" open>
+                <summary class="cursor-pointer font-bold text-sm">معلومات الملعب وتواصل المالك</summary>
+                <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                    <div class="md:col-span-3">
+                        <div class="text-xs text-gray-400 mb-1">وصف الملعب</div>
+                        <textarea id="ownerFieldDesc" rows="3" placeholder="اكتب وصفاً مختصراً لملعبك..." class="w-full bg-gray-800 border border-gray-700 rounded-xl p-2 text-sm outline-none focus:border-neon resize-none"></textarea>
+                    </div>
+                    <div class="md:col-span-1 text-xs text-gray-400">هاتف التواصل</div>
+                    <input id="ownerContactPhone" type="tel" placeholder="رقم الجوال (واتساب)" class="md:col-span-2 bg-gray-800 border border-gray-700 rounded-xl p-2 text-sm outline-none focus:border-neon" />
+                    <div class="text-xs text-gray-400">مياه مجانية متاحة</div>
+                    <label class="flex items-center gap-2 md:col-span-2">
+                        <input id="ownerFreeWater" type="checkbox" class="w-4 h-4" />
+                        <span class="text-sm">تقديم مياه مجانية للفرق</span>
+                    </label>
+                    <div class="text-xs text-gray-400">رابط Google Maps أو إحداثيات</div>
+                    <input id="ownerMapUrl" type="text" placeholder="مثال: https://goo.gl/maps/... أو 21.54,39.17" class="md:col-span-2 bg-gray-800 border border-gray-700 rounded-xl p-2 text-sm outline-none focus:border-neon" />
+                    <div class="md:col-span-3 mt-2">
+                        <div class="text-xs text-gray-400 mb-2">المرافق والخدمات المتوفرة</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="flex items-center gap-2 bg-gray-800 rounded-xl p-2 cursor-pointer border border-gray-700 hover:border-neon transition"><input type="checkbox" id="fac_prayer" class="w-4 h-4 accent-neon" onchange="saveFacilities()"><span class="text-sm">🕌 يوجد مصلى</span></label>
+                            <label class="flex items-center gap-2 bg-gray-800 rounded-xl p-2 cursor-pointer border border-gray-700 hover:border-neon transition"><input type="checkbox" id="fac_mosque" class="w-4 h-4 accent-neon" onchange="saveFacilities()"><span class="text-sm">🕌 مسجد قريب</span></label>
+                            <label class="flex items-center gap-2 bg-gray-800 rounded-xl p-2 cursor-pointer border border-gray-700 hover:border-neon transition"><input type="checkbox" id="fac_firstaid" class="w-4 h-4 accent-neon" onchange="saveFacilities()"><span class="text-sm">🚑 إسعاف أولية</span></label>
+                            <label class="flex items-center gap-2 bg-gray-800 rounded-xl p-2 cursor-pointer border border-gray-700 hover:border-neon transition"><input type="checkbox" id="fac_store" class="w-4 h-4 accent-neon" onchange="saveFacilities()"><span class="text-sm">🏪 بقالة قريبة</span></label>
+                            <label class="flex items-center gap-2 bg-gray-800 rounded-xl p-2 cursor-pointer border border-gray-700 hover:border-neon transition"><input type="checkbox" id="fac_parking" class="w-4 h-4 accent-neon" onchange="saveFacilities()"><span class="text-sm">🅿️ موقف سيارات</span></label>
+                            <label class="flex items-center gap-2 bg-gray-800 rounded-xl p-2 cursor-pointer border border-gray-700 hover:border-neon transition"><input type="checkbox" id="fac_shower" class="w-4 h-4 accent-neon" onchange="saveFacilities()"><span class="text-sm">🚿 دورة مياه</span></label>
+                            <label class="flex items-center gap-2 bg-gray-800 rounded-xl p-2 cursor-pointer border border-gray-700 hover:border-neon transition"><input type="checkbox" id="fac_lighting" class="w-4 h-4 accent-neon" onchange="saveFacilities()"><span class="text-sm">💡 إضاءة ليلية</span></label>
+                            <label class="flex items-center gap-2 bg-gray-800 rounded-xl p-2 cursor-pointer border border-gray-700 hover:border-neon transition"><input type="checkbox" id="fac_covered" class="w-4 h-4 accent-neon" onchange="saveFacilities()"><span class="text-sm">⛺ ملعب مغطى</span></label>
+                        </div>
+                    </div>
+                    <div class="md:col-span-3 text-center flex justify-center gap-3">
+                        <button type="button" onclick="saveOwnerContact()" class="bg-neon text-black px-6 py-2 rounded-xl font-bold text-sm hover:bg-white transition">💾 حفظ المعلومات</button>
+                        <button type="button" onclick="ownerEditPrice()" class="bg-yellow-500 text-black px-6 py-2 rounded-xl font-bold text-sm hover:bg-yellow-400 transition">💰 تعديل السعر</button>
+                    </div>
+                </div>
+            </details>
+            <details class="mt-4 bg-gray-900/40 p-4 rounded-xl border border-blue-800/40">
+                <summary class="cursor-pointer font-bold text-sm text-blue-400">📸 إدارة صور الملعب</summary>
+                <div class="mt-4 space-y-4">
+                    <p class="text-xs text-gray-400">يمكنك إضافة، استبدال، أو حذف صور ملعبك (الحد الأقصى 6 صور). الصور تظهر للزبائن عند الحجز.</p>
+                    <div id="ownerImagesGrid" class="grid grid-cols-2 md:grid-cols-3 gap-3"></div>
+                    <div class="border-t border-gray-700 pt-4">
+                        <p class="text-xs text-gray-400 mb-2">➕ إضافة صورة جديدة</p>
+                        <label class="cursor-pointer block">
+                            <div id="newImgPreview" class="w-full h-32 bg-gray-800 rounded-xl flex items-center justify-center text-3xl border-2 border-dashed border-gray-600 hover:border-blue-500 transition overflow-hidden">📷</div>
+                            <input id="newImgInput" type="file" accept="image/*" class="hidden" onchange="ownerPreviewNewImg(this)">
+                        </label>
+                        <button onclick="ownerAddImage()" class="w-full mt-3 bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-xl font-bold text-sm transition">💾 إضافة الصورة</button>
+                    </div>
+                </div>
+            </details>
+            <details class="mt-4 bg-gray-900/40 p-4 rounded-xl border border-orange-800/40">
+                <summary class="cursor-pointer font-bold text-sm text-orange-400">🏷️ إدارة العروض والخصومات</summary>
+                <div class="mt-4 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <input id="offerTitle" type="text" placeholder="عنوان العرض" class="bg-gray-800 border border-gray-700 rounded-xl p-2 text-sm outline-none focus:border-orange-500 md:col-span-2">
+                        <input id="offerDiscount" type="number" min="1" max="99" placeholder="نسبة الخصم %" class="bg-gray-800 border border-gray-700 rounded-xl p-2 text-sm outline-none focus:border-orange-500">
+                        <input id="offerDesc" type="text" placeholder="وصف العرض (اختياري)" class="bg-gray-800 border border-gray-700 rounded-xl p-2 text-sm outline-none focus:border-orange-500 md:col-span-2">
+                        <input id="offerExpiry" type="date" class="bg-gray-800 border border-gray-700 rounded-xl p-2 text-sm outline-none focus:border-orange-500">
+                    </div>
+                    <button onclick="addOwnerOffer()" class="bg-orange-500 hover:bg-orange-400 text-white px-6 py-2 rounded-xl font-bold text-sm transition">➕ إضافة العرض</button>
+                    <div id="ownerOffersList" class="space-y-2 mt-2"></div>
+                </div>
+            </details>
+            <details class="mt-4 bg-red-950/30 p-4 rounded-xl border border-red-800/60">
+                <summary class="cursor-pointer font-bold text-sm text-red-400">⚠️ منطقة الخطر — حذف الملعب</summary>
+                <div class="mt-4 bg-red-950/40 rounded-xl p-4 border border-red-700/40">
+                    <p class="text-xs text-red-300 mb-2 font-bold">⚠️ تحذير: حذف الملعب إجراء نهائي ولا يمكن التراجع عنه!</p>
+                    <p class="text-xs text-gray-400 mb-3 leading-relaxed">سيتم حذف:</p>
+                    <ul class="text-xs text-gray-400 space-y-1 mb-4 mr-4">
+                        <li>• كافة بيانات الملعب (الاسم، السعر، المرافق، الصور)</li>
+                        <li>• جميع التقييمات والعروض المرتبطة</li>
+                        <li>• كل سجلات الحجوزات السابقة</li>
+                        <li>• حسابك كمالك (إذا لم يكن لديك ملاعب أخرى)</li>
+                    </ul>
+                    <button type="button" onclick="ownerDeleteField()" class="w-full bg-red-700 hover:bg-red-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm transition">🗑️ حذف الملعب نهائياً</button>
+                </div>
+            </details>
+        </div>
+ 
+        <div id="fieldsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+ 
+        <div id="ownerSection" class="hidden mt-10">
+            <div class="bg-gray-800 rounded-3xl overflow-hidden border border-gray-700 shadow-2xl">
+                <div class="p-6 border-b border-gray-700 flex justify-between items-center bg-gray-900/50">
+                    <h3 class="font-bold flex items-center gap-2">📅 قائمة الحجوزات النشطة</h3>
+                    <div class="flex gap-2 flex-wrap">
+                        <button onclick="showModal('scanQRModal')" class="text-xs bg-purple-700 hover:bg-purple-600 text-white px-4 py-2.5 rounded-xl font-bold transition">🔍 مسح QR زبون</button>
+                        <button onclick="addManualRes()" class="text-xs bg-neon text-black px-5 py-2.5 rounded-xl font-bold hover:bg-white transition shadow-lg">+ إضافة حجز يدوي</button>
+                        <button onclick="showCancelLog()" class="text-xs bg-red-700 hover:bg-red-600 text-white px-4 py-2.5 rounded-xl font-bold transition">🚫 سجل الإلغاءات</button>
+                    </div>
+                </div>
+                <div class="p-4 border-b border-gray-800 relative bg-gray-900/40">
+                    <div id="ownerDateList" class="owner-date-list no-scrollbar"></div>
+                    <div id="ownerDateUnderline" class="owner-date-underline" style="left:0; width:0"></div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right">
+                        <thead class="bg-gray-900 text-gray-400 text-xs uppercase">
+                            <tr><th class="p-4">العميل</th><th class="p-4">الموعد</th><th class="p-4">رقم الفاتورة</th><th class="p-4 text-center">إجراء</th></tr>
+                        </thead>
+                        <tbody id="reservationsBody" class="text-sm divide-y divide-gray-700"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+ 
+    <!-- صفحة الحجز -->
+    <div id="booking-view" class="hidden">
+        <button onclick="showSection('home-view')" class="mb-6 text-gray-400 flex items-center gap-2 hover:text-neon transition"><span>←</span> العودة للرئيسية</button>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="bg-gray-800 p-8 rounded-3xl border border-gray-700">
+                <h2 id="fieldTitle" class="text-2xl font-bold neon-text mb-6"></h2>
+                <label class="block text-gray-400 mb-3 text-xs font-bold">1. اختر التاريخ:</label>
+                <div id="bookingDateContainer" class="relative mb-6">
+                    <div id="dateList" class="flex gap-3 overflow-x-auto pb-6 pt-2 mb-2 no-scrollbar"></div>
+                    <div id="bookingDateUnderline" class="booking-date-underline" style="left:0; width:0"></div>
+                </div>
+                <label class="block text-gray-400 mb-3 text-xs font-bold">2. اختر الوقت:</label>
+                <div id="timeList" class="grid grid-cols-3 gap-2 mb-8"></div>
+                <div id="bookingFieldInfo" class="mt-4 border-t border-gray-700 pt-4 space-y-3">
+                    <div id="bookingFieldDesc" class="hidden">
+                        <h4 class="text-sm font-bold text-gray-300 mb-2">📋 عن الملعب</h4>
+                        <p id="bookingFieldDescText" class="text-xs text-gray-400 leading-relaxed bg-gray-900 rounded-xl p-3"></p>
+                    </div>
+                    <div id="bookingFacilities" class="hidden">
+                        <h4 class="text-sm font-bold text-gray-300 mb-2">🏟️ المرافق والخدمات</h4>
+                        <div id="bookingFacilitiesList" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+                <div id="bookingReviews" class="mt-4 border-t border-gray-700 pt-4">
+                    <h4 class="text-sm font-bold text-gray-300 mb-3">⭐ تقييمات الملعب</h4>
+                    <div id="reviewsList" class="space-y-2 max-h-48 overflow-y-auto"></div>
+                </div>
+                <button id="nextBtn" disabled onclick="showSection('payment-view'); renderSummary()" class="w-full neon-bg text-black py-4 rounded-xl font-bold text-lg disabled:opacity-30 shadow-neon mt-6">تأكيد واختيار الدفع</button>
+            </div>
+            <div class="bg-gray-800 p-8 rounded-3xl border border-gray-700 text-center">
+                <h3 class="font-bold mb-4 flex items-center justify-center gap-2">📍 موقع الملعب التقريبي</h3>
+                <iframe id="fieldMapIframe" src="" width="100%" height="300" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+                <p class="text-[10px] text-gray-500 mt-4 italic">سيتم إرسال الموقع الدقيق عبر واتساب بعد الدفع</p>
+            </div>
+        </div>
+    </div>
+ 
+    <!-- صفحة الدفع -->
+    <div id="payment-view" class="hidden">
+        <div class="max-w-md mx-auto bg-gray-800 p-8 rounded-3xl border border-neon text-center shadow-2xl">
+            <h2 class="text-2xl font-bold mb-6">إتمام عملية الحجز</h2>
+            <div id="summary" class="mb-6 bg-gray-900 p-4 rounded-xl text-right space-y-2 text-sm border border-gray-700"></div>
+            <div class="space-y-3">
+                <button onclick="completeBooking('آبل باي')" class="w-full border border-gray-600 py-3 rounded-xl hover:bg-white hover:text-black font-bold transition">آبل باي</button>
+                <button onclick="completeBooking('بطاقة مدى/فيزا')" class="w-full border border-gray-600 py-3 rounded-xl hover:bg-blue-600 font-bold transition">بطاقة مدى / فيزا</button>
+                <button onclick="completeBooking('عند الملعب')" class="w-full bg-gray-700 py-3 rounded-xl font-bold hover:bg-gray-600 transition">الدفع عند الملعب</button>
+                <div class="border border-orange-600 rounded-2xl overflow-hidden">
+                    <button onclick="toggleSplitPanel()" class="w-full py-3 bg-orange-600/20 hover:bg-orange-600/40 text-orange-400 font-bold transition flex items-center justify-center gap-2">🤝 تقسيم المبلغ (القطة)</button>
+                    <div id="splitPanel" class="hidden p-4 bg-gray-900/60 border-t border-orange-600/30">
+                        <p class="text-xs text-gray-400 mb-3 text-center">قسّم المبلغ بالتساوي بين أفراد الفريق</p>
+                        <div class="flex items-center gap-3 mb-4">
+                            <label class="text-xs text-gray-400 whitespace-nowrap">عدد الأشخاص:</label>
+                            <div class="flex items-center gap-2 flex-1">
+                                <button onclick="changeSplitCount(-1)" class="bg-gray-700 hover:bg-gray-600 text-white w-8 h-8 rounded-lg font-bold transition">−</button>
+                                <span id="splitCount" class="text-xl font-bold neon-text w-8 text-center">2</span>
+                                <button onclick="changeSplitCount(1)" class="bg-gray-700 hover:bg-gray-600 text-white w-8 h-8 rounded-lg font-bold transition">+</button>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-xs text-gray-400">على كل شخص</div>
+                                <div id="splitAmount" class="font-bold neon-text">- ريال</div>
+                            </div>
+                        </div>
+                        <button onclick="generateSplitLinks()" class="w-full bg-orange-600 hover:bg-orange-500 text-white py-2.5 rounded-xl font-bold text-sm transition">🔗 توليد روابط الدفع</button>
+                        <div id="splitLinksContainer" class="hidden mt-4 space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+            <button onclick="showSection('booking-view')" class="mt-6 text-gray-500 text-sm underline hover:text-white transition">تعديل الموعد (رجوع)</button>
+        </div>
+    </div>
+ 
+    <div id="contact-view" class="hidden">
+        <div class="max-w-2xl mx-auto bg-gray-800 p-8 rounded-3xl border border-gray-700 shadow-2xl">
+            <h2 class="text-3xl font-bold neon-text mb-6 text-center">الدعم الفني</h2>
+            <form onsubmit="event.preventDefault(); alert('شكراً لتواصلك! سنرد عليك قريباً.'); showSection('home-view')" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" placeholder="الاسم" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-3 outline-none focus:border-neon" required>
+                    <input type="tel" placeholder="رقم الجوال" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-3 outline-none focus:border-neon" required>
+                </div>
+                <textarea rows="4" class="w-full bg-gray-700 border border-gray-600 rounded-lg p-3 outline-none focus:border-neon" placeholder="اكتب مشكلتك أو استفسارك هنا..." required></textarea>
+                <button type="submit" class="w-full neon-bg text-black py-3 rounded-xl font-bold">إرسال الطلب</button>
+            </form>
+            <button onclick="showSection('home-view')" class="w-full mt-4 text-gray-500 underline text-sm">العودة للرئيسية</button>
+        </div>
+    </div>
+ 
+    <div id="done-view" class="hidden text-center py-20">
+        <div class="bg-gray-800 p-10 rounded-3xl border-2 border-neon inline-block shadow-2xl">
+            <span class="text-6xl mb-4 inline-block">✅</span>
+            <h2 class="text-2xl font-bold neon-text mb-2">تم تأكيد الحجز!</h2>
+            <p class="text-gray-400 text-sm">نتمنى لك مباراة ممتعة.</p>
+            <div class="my-4 bg-gray-900 rounded-xl px-6 py-3 border border-gray-700">
+                <span class="text-xs text-gray-400">رقم الفاتورة: </span>
+                <span id="doneInvoiceNum" class="font-bold neon-text tracking-widest text-sm"></span>
+            </div>
+            <button onclick="openReviewAfterBooking()" class="block w-full border border-neon text-neon py-3 rounded-xl font-bold mb-3 hover:bg-neon hover:text-black transition">⭐ قيّم الملعب</button>
+            <button onclick="resetBookingFlow()" class="neon-bg text-black px-12 py-3 rounded-xl font-bold transition hover:scale-105">العودة للرئيسية</button>
+        </div>
+    </div>
+ 
+    <div id="mybookings-view" class="hidden">
+        <button onclick="showSection('home-view')" class="mb-6 text-gray-400 flex items-center gap-2 hover:text-neon transition"><span>←</span> العودة</button>
+        <div class="flex justify-between items-center mb-6 flex-wrap gap-3">
+            <h2 class="text-2xl font-bold neon-text">📋 سجل حجوزاتي</h2>
+            <button onclick="checkSplitToken()" class="text-sm border border-orange-500 text-orange-400 px-4 py-2 rounded-xl font-bold hover:bg-orange-500 hover:text-white transition">🤝 لديك رمز قطة؟</button>
+        </div>
+        <div id="myBookingsList" class="space-y-4"></div>
+    </div>
+ 
+    <div id="stats-view" class="hidden">
+        <button onclick="showSection('home-view')" class="mb-6 text-gray-400 flex items-center gap-2 hover:text-neon transition"><span>←</span> العودة</button>
+        <h2 class="text-2xl font-bold neon-text mb-6">📊 إحصائيات الملعب</h2>
+        <div class="flex gap-2 mb-6 flex-wrap">
+            <button class="stat-tab active" onclick="switchStatTab(this,'week')">هذا الأسبوع</button>
+            <button class="stat-tab" onclick="switchStatTab(this,'month')">هذا الشهر</button>
+            <button class="stat-tab" onclick="switchStatTab(this,'all')">الكل</button>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700 text-center">
+                <div id="kpiTotal" class="text-3xl font-bold neon-text">0</div>
+                <div class="text-xs text-gray-400 mt-1">إجمالي الحجوزات</div>
+            </div>
+            <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700 text-center">
+                <div id="kpiRevenue" class="text-3xl font-bold text-yellow-400">0</div>
+                <div class="text-xs text-gray-400 mt-1">الإيراد المتوقع (ريال)</div>
+            </div>
+            <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700 text-center">
+                <div id="kpiAvgRating" class="text-3xl font-bold text-yellow-300">-</div>
+                <div class="text-xs text-gray-400 mt-1">متوسط التقييم</div>
+            </div>
+            <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700 text-center">
+                <div id="kpiPeakTime" class="text-2xl font-bold text-blue-400">-</div>
+                <div class="text-xs text-gray-400 mt-1">أكثر وقت محجوز</div>
+            </div>
+            <div class="bg-gray-800 rounded-2xl p-4 border border-orange-800/40 text-center col-span-2 md:col-span-1">
+                <div id="kpiPlatformRev" class="text-3xl font-bold text-orange-400">0</div>
+                <div class="text-xs text-gray-400 mt-1">عائد المنصة 1.5% (ريال)</div>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700">
+                <h4 class="font-bold mb-4 text-sm">حجوزات آخر 7 أيام</h4>
+                <canvas id="weeklyChart" height="160"></canvas>
+            </div>
+            <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700">
+                <h4 class="font-bold mb-4 text-sm">توزيع الأوقات الأكثر حجزاً</h4>
+                <canvas id="timePieChart" height="160"></canvas>
+            </div>
+        </div>
+    </div>
+ 
+    <div id="about-view" class="hidden">
+        <button onclick="showSection('home-view')" class="mb-6 text-gray-400 flex items-center gap-2 hover:text-neon transition"><span>←</span> العودة</button>
+        <div class="max-w-3xl mx-auto">
+            <div class="text-center mb-10">
+                <h1 class="text-4xl font-bold neon-text mb-3">ملاعب برو</h1>
+                <p class="text-gray-300 text-lg">منصة حجز الملاعب الرياضية الذكية</p>
+                <div class="h-1 w-24 bg-neon mx-auto mt-4 rounded-full"></div>
+            </div>
+            <div class="bg-gray-800 rounded-3xl p-8 border border-gray-700 mb-8">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">🎯 عن المشروع</h2>
+                <p class="text-gray-300 text-sm leading-loose">ملاعب برو هي منصة رقمية متكاملة تهدف إلى تسهيل عملية حجز الملاعب الرياضية في المملكة العربية السعودية.</p>
+            </div>
+            <div class="bg-gray-800 rounded-3xl p-6 border border-gray-700 text-center">
+                <p class="text-sm text-gray-400">مشروع تخرج | كلية التطبيقية - جامعة تبوك</p>
+                <p class="text-xs text-gray-500 mt-1">جميع الحقوق محفوظة © 2026</p>
+            </div>
+        </div>
+    </div>
+ 
+    <div id="terms-view" class="hidden">
+        <button onclick="showSection('home-view')" class="mb-6 text-gray-400 flex items-center gap-2 hover:text-neon transition"><span>←</span> العودة</button>
+        <div class="max-w-3xl mx-auto space-y-6">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold neon-text mb-2">الشروط والأحكام وسياسة الخصوصية</h1>
+            </div>
+            <div class="bg-gray-800 rounded-3xl p-8 border border-gray-700">
+                <h2 class="text-lg font-bold mb-4 neon-text">سياسة الإلغاء والاسترداد</h2>
+                <div class="space-y-3 text-sm text-gray-300 leading-loose">
+                    <p>• يمكن إلغاء الحجز قبل 24 ساعة من الموعد مع استرداد كامل المبلغ.</p>
+                    <p>• الإلغاء قبل أقل من 24 ساعة يستحق استرداد 50%.</p>
+                    <p>• لا يحق الاسترداد عند الإلغاء قبل أقل من 12 ساعة.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+ 
+    <div id="admin-view" class="hidden">
+        <div class="flex items-center justify-between mb-6">
+            <h2 class="text-2xl font-bold text-purple-400">🔐 لوحة المشرف</h2>
+            <button onclick="showSection('home-view')" class="text-gray-400 hover:text-white text-sm underline">العودة</button>
+        </div>
+        <div class="flex gap-2 mb-6 flex-wrap">
+            <button class="admin-tab stat-tab active" onclick="switchAdminTab(this,'fields')">🏟️ الملاعب</button>
+            <button class="admin-tab stat-tab" onclick="switchAdminTab(this,'owners')">👤 حسابات الملاك</button>
+            <button id="adminRequestsTab_btn" class="admin-tab stat-tab relative" onclick="switchAdminTab(this,'requests')">📋 طلبات الملاعب <span id="requestsBadge" class="hidden absolute -top-1 -left-1 bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center"></span></button>
+        </div>
+        <div class="mb-4 flex gap-3 flex-wrap">
+            <button onclick="adminCleanDuplicates()" class="bg-yellow-600 hover:bg-yellow-500 text-white px-5 py-2 rounded-xl font-bold text-sm transition">🧹 مسح الحجوزات المكررة</button>
+            <button onclick="adminOpenAllFields()" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-xl font-bold text-sm transition">🔓 فتح جميع الملاعب المغلقة</button>
+            <button onclick="emergencyReset()" class="bg-red-700 hover:bg-red-600 text-white px-5 py-2 rounded-xl font-bold text-sm transition">🔄 إعادة ضبط الطوارئ</button>
+        </div>
+        <div id="adminFieldsTab">
+            <div class="bg-gray-800 rounded-3xl p-6 border border-gray-700 mb-6">
+                <h3 class="font-bold mb-4 text-purple-300">➕ إضافة ملعب جديد</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input id="newFieldName" type="text" placeholder="اسم الملعب" class="bg-gray-700 border border-gray-600 rounded-xl p-3 text-sm outline-none focus:border-purple-500">
+                    <input id="newFieldPrice" type="number" placeholder="السعر (ريال)" class="bg-gray-700 border border-gray-600 rounded-xl p-3 text-sm outline-none focus:border-purple-500">
+                    <input id="newFieldOwnerUser" type="text" placeholder="اسم مستخدم المالك (A7)" class="bg-gray-700 border border-gray-600 rounded-xl p-3 text-sm outline-none focus:border-purple-500">
+                    <input id="newFieldPhone" type="tel" placeholder="رقم جوال المالك" class="bg-gray-700 border border-gray-600 rounded-xl p-3 text-sm outline-none focus:border-purple-500">
+                </div>
+                <div class="mt-4 bg-gray-900 rounded-xl p-4 border border-gray-700">
+                    <p class="text-xs text-gray-400 mb-3">📸 أضف صور الملعب (3 صور)</p>
+                    <div class="grid grid-cols-3 gap-3">
+                        <label class="cursor-pointer"><div id="adminImgPreview1" class="w-full h-24 bg-gray-700 rounded-xl flex items-center justify-center text-2xl border-2 border-dashed border-gray-600 hover:border-purple-500 transition overflow-hidden">📷</div><input type="file" accept="image/*" class="hidden" onchange="adminPreviewImg(this,1)"></label>
+                        <label class="cursor-pointer"><div id="adminImgPreview2" class="w-full h-24 bg-gray-700 rounded-xl flex items-center justify-center text-2xl border-2 border-dashed border-gray-600 hover:border-purple-500 transition overflow-hidden">📷</div><input type="file" accept="image/*" class="hidden" onchange="adminPreviewImg(this,2)"></label>
+                        <label class="cursor-pointer"><div id="adminImgPreview3" class="w-full h-24 bg-gray-700 rounded-xl flex items-center justify-center text-2xl border-2 border-dashed border-gray-600 hover:border-purple-500 transition overflow-hidden">📷</div><input type="file" accept="image/*" class="hidden" onchange="adminPreviewImg(this,3)"></label>
+                    </div>
+                </div>
+                <button onclick="adminAddField()" class="mt-4 bg-purple-600 hover:bg-purple-500 text-white px-8 py-2.5 rounded-xl font-bold text-sm transition">إضافة الملعب</button>
+            </div>
+            <div id="adminFieldsList" class="space-y-3"></div>
+        </div>
+        <div id="adminRequestsTab" class="hidden">
+            <div id="adminRequestsList" class="space-y-3"></div>
+        </div>
+        <div id="adminOwnersTab" class="hidden">
+            <div class="bg-gray-800 rounded-3xl p-6 border border-gray-700 mb-6">
+                <h3 class="font-bold mb-4 text-purple-300">➕ إضافة حساب مالك جديد</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <input id="newOwnerUser" type="text" placeholder="اسم المستخدم (A7)" class="bg-gray-700 border border-gray-600 rounded-xl p-3 text-sm outline-none focus:border-purple-500">
+                    <input id="newOwnerPass" type="text" placeholder="كلمة المرور" class="bg-gray-700 border border-gray-600 rounded-xl p-3 text-sm outline-none focus:border-purple-500">
+                    <select id="newOwnerFieldId" class="bg-gray-700 border border-gray-600 rounded-xl p-3 text-sm outline-none focus:border-purple-500"><option value="">اختر الملعب</option></select>
+                </div>
+                <button onclick="adminAddOwner()" class="mt-4 bg-purple-600 hover:bg-purple-500 text-white px-8 py-2.5 rounded-xl font-bold text-sm transition">إضافة الحساب</button>
+            </div>
+            <div id="adminOwnersList" class="space-y-3"></div>
+        </div>
+    </div>
+ 
+    <div id="dashboard-view" class="hidden">
+        <button onclick="showSection('home-view')" class="mb-6 text-gray-400 flex items-center gap-2 hover:text-neon transition"><span>←</span> العودة</button>
+        <h2 class="text-2xl font-bold neon-text mb-6">📊 لوحة تحكمي</h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700 text-center"><div id="dashTotalBookings" class="text-3xl font-bold neon-text">0</div><div class="text-xs text-gray-400 mt-1">إجمالي حجوزاتي</div></div>
+            <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700 text-center"><div id="dashTotalSpent" class="text-3xl font-bold text-yellow-400">0</div><div class="text-xs text-gray-400 mt-1">إجمالي المصروف (ريال)</div></div>
+            <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700 text-center"><div id="dashFavField" class="text-lg font-bold text-blue-400">-</div><div class="text-xs text-gray-400 mt-1">الملعب المفضل</div></div>
+            <div class="bg-gray-800 rounded-2xl p-4 border border-gray-700 text-center"><div id="dashFavTime" class="text-2xl font-bold text-purple-400">-</div><div class="text-xs text-gray-400 mt-1">الوقت المفضل</div></div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700"><h4 class="font-bold mb-4 text-sm">حجوزاتي آخر 30 يوم</h4><canvas id="dashBookingsChart" height="180"></canvas></div>
+            <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700"><h4 class="font-bold mb-4 text-sm">توزيع المصروف على الملاعب</h4><canvas id="dashSpendChart" height="180"></canvas></div>
+        </div>
+    </div>
+ 
+    <div id="compare-view" class="hidden">
+        <button onclick="showSection('home-view')" class="mb-6 text-gray-400 flex items-center gap-2 hover:text-neon transition"><span>←</span> العودة</button>
+        <h2 class="text-2xl font-bold neon-text mb-6">⚖️ مقارنة الملاعب</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div><label class="text-xs text-gray-400 mb-1 block">الملعب الأول</label><select id="compareField1" class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-sm outline-none focus:border-neon"></select></div>
+            <div><label class="text-xs text-gray-400 mb-1 block">الملعب الثاني</label><select id="compareField2" class="w-full bg-gray-800 border border-gray-700 rounded-xl p-3 text-sm outline-none focus:border-neon"></select></div>
+        </div>
+        <button onclick="doCompare()" class="neon-bg text-black px-8 py-3 rounded-xl font-bold mb-6 hover:bg-white transition">مقارنة الآن</button>
+        <div id="compareResult" class="hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-right bg-gray-800 rounded-2xl border border-gray-700 overflow-hidden">
+                    <thead class="bg-gray-900 text-gray-400 text-xs"><tr><th class="p-4">المعيار</th><th class="p-4 neon-text" id="compareName1">-</th><th class="p-4 text-blue-400" id="compareName2">-</th></tr></thead>
+                    <tbody id="compareBody" class="text-sm divide-y divide-gray-700"></tbody>
+                </table>
+            </div>
+            <div class="mt-6 text-center"><div id="compareWinner" class="text-lg font-bold"></div></div>
+        </div>
+    </div>
+</main>
+ 
+<footer class="bg-gray-800 border-t border-gray-700 mt-20 p-8 text-center text-gray-400 no-print">
+    <div class="flex justify-center gap-6 mb-4 text-sm font-bold flex-wrap">
+        <button onclick="showSection('contact-view')" class="hover:text-neon transition underline">الدعم الفني</button>
+        <button onclick="showSection('about-view')" class="hover:text-neon transition underline">عن المشروع</button>
+        <button onclick="showSection('terms-view')" class="hover:text-neon transition underline">الشروط والسياسة</button>
+    </div>
+    <p class="text-xs">مشروع تخرج: منصة ملاعب برو | كلية التطبيقية - جامعة تبوك | جميع الحقوق محفوظة © 2026</p>
+</footer>
+ 
+<script src="script.js"></script>
+</body>
+</html>
+ 
